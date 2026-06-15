@@ -1,0 +1,18 @@
+# Canonical demo app for testing real deployments across hosting platforms.
+# 2 services: a Flask web app + Redis. The web service reaches Redis by its
+# compose service name ("redis") over the default compose network.
+services:
+  web:
+    build: .
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - PORT=8080
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
