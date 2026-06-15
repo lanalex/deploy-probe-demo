@@ -1,0 +1,36 @@
+# Render Blueprint for the deploy-probe-demo repo (https://github.com/lanalex/deploy-probe-demo)
+# Spec: https://render.com/docs/blueprint-spec
+#
+# This is the LIVE blueprint actually pushed to the repo for the autonomous deploy attempt.
+# Tailored to THIS repo's real layout:
+#   - Dockerfile lives at the REPO ROOT (not ./web), so dockerfilePath: ./Dockerfile, context: .
+#   - app.py reads a single REDIS_URL env var (redis.Redis.from_url), so we inject the
+#     managed Key Value's `connectionString` straight into REDIS_URL (includes auth+host+port).
+#
+services:
+  # Flask web service, built from the repo-root Dockerfile (runtime: docker).
+  - name: deploy-probe-web
+    type: web
+    runtime: docker
+    plan: free                 # free tier: spins down after 15 min idle, ~1 min cold start
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      # Render injects PORT automatically; gunicorn binds 0.0.0.0:$PORT.
+      # Wire the managed Key Value connection string straight into REDIS_URL.
+      - key: REDIS_URL
+        fromService:
+          name: deploy-probe-cache
+          type: keyvalue
+          property: connectionString
+
+  # Managed Render Key Value (Redis-compatible) replacing the compose `cache` container.
+  - name: deploy-probe-cache
+    type: keyvalue
+    plan: free                 # free Key Value is IN-MEMORY ONLY (no persistence)
+    region: oregon
+    ipAllowList: []            # empty = internal access only
+    maxmemoryPolicy: allkeys-lru
